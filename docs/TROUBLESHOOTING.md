@@ -28,6 +28,9 @@ Check both listeners:
 `ss -ltnp | grep ':4097'`
 
 `ss -ltnp | grep ':4016'`
+```ss -ltnp | grep ':4097'```
+
+```ss -ltnp | grep ':4016'```  
 
 Then request health:
 
@@ -74,6 +77,11 @@ For this project:
 ```bash
 chmod 600 config/bridge.env
 stat -c '%a %n' config/bridge.env
+For the current setup:
+
+```bash
+chmod 600 ~/.config/opencode-bridge/bridge.env
+stat -c '%a %n' ~/.config/opencode-bridge/bridge.env
 ```
 
 Expected mode: `600`.

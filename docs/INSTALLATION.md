@@ -21,6 +21,11 @@ The bridge source and launcher have undergone an initial review. A reproducible 
 | OpenCode server  | `http://127.0.0.1:4097`                     |
 | Bridge           | `http://127.0.0.1:4016`                     |
 | Bridge health    | `http://127.0.0.1:4016/health`              |
+| Service | Address |
+| --- | --- |
+| OpenCode server | `http://127.0.0.1:4097` |
+| Bridge | `http://127.0.0.1:4016` |
+| Bridge health | `http://127.0.0.1:4016/health` |
 | Chat Completions | `http://127.0.0.1:4016/v1/chat/completions` |
 
 ## Verify the original development installation
@@ -40,6 +45,9 @@ stat -c '%a %n' config/bridge.env
 
 Run these from the project root (`opencode_bridge`).
 
+stat -c '%a %n' ~/Projects/OpenCode-Bridge/config/bridge.env
+```
+
 Expected for the currently documented baseline:
 
 - Both systemd user services are active.
@@ -58,6 +66,12 @@ The repository now includes the pieces needed for a reproducible setup: `bin/sta
 3. An uninstall procedure that preserves user data unless explicitly requested.
 
 See [Operations](OPERATIONS.md) for the current procedure.
+The repository includes a manual gateway startup launcher. The following improvements remain before a fully reproducible installation experience is available:
+
+1. Portable user-level systemd service templates.
+2. Tested setup instructions for supported clients.
+3. Automated startup, stop, restart, and uninstall procedures.
+4. Cross-machine installation and upgrade testing.
 
 Do not copy service files, credentials, or workspace paths from the original development workstation. They are specific to that machine.
 
