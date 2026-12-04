@@ -1,0 +1,17 @@
+[Unit]
+Description=OpenCode Persistent API Server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=__PROJECT_DIR__
+EnvironmentFile=__PROJECT_DIR__/config/bridge.env
+Environment=HOME=__HOME_DIR__
+ExecStart=__PROJECT_DIR__/bin/start-opencode-server.sh
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target
