@@ -5,6 +5,12 @@ All notable project changes will be documented here.
 ## [Unreleased]
 
 ### Added
+- **Merged the `OpenCode-Bridge` installation into this repository as the single project.** Migrated the live `config/bridge.env`, conversation `state/`, `ocbridge` service manager, `start-opencode-server.sh`, and systemd units; V1/V2/V2.1 scripts preserved under `archive/legacy-bridge/`.
+- `bin/ocbridge`: start/stop/restart/status/logs/test/enable/disable manager for both user services; health URL follows `BRIDGE_PORT`; graceful failure when the stack is down.
+- `bin/start-opencode-server.sh`: portable OpenCode server launcher driven by `OPENCODE_DIRECTORY` / `OPENCODE_API_URL`, rejects a missing workspace directory.
+- `bin/install-units.sh` + `systemd/*.service` templates (`__PROJECT_DIR__`, `__HOME_DIR__`, `__NODE_BIN__`) for relocatable user units.
+- `docs/OPERATIONS.md`: merged layout, one-time setup, daily commands, ports, health checks, migration and troubleshooting.
+- `PATH` accepted as a launcher configuration key (needed by the migrated environment file).
 - Initial project documentation baseline.
 - Architecture, compatibility, installation, configuration, security, testing, roadmap and troubleshooting guides.
 - Explicit distinction between verified V2.1 behavior and planned integrations.

@@ -10,6 +10,15 @@ Run all automated tests from the repository root:
 
 ### Current coverage
 
+| Test file                     | Coverage                                                                                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| test/bridge.test.js           | Health, authentication, models, routes, JSON validation, unsupported models, and request-size limits (11)                                                                         |
+| test/launcher.test.js         | Missing configuration, missing credentials, unsupported keys, invalid syntax, valid startup configuration, `BRIDGE_API_KEY` <32-byte rejection, key not printed (8)               |
+| test/completion.test.js       | Successful non-streaming chat completion, OpenAI-compatible response shape, model selection, prompt submission, conversation continuity (3)                                       |
+| test/streaming.test.js        | Streaming SSE, `chat.completion.chunk`, delta forwarding, `finish_reason`, `[DONE]`, malformed upstream event tolerance, recovery when no live deltas (3)                         |
+| test/reliability.test.js      | Upstream failure mapping to safe 502, in-band execution-failure notice, missing-assistant fallback, session reservation cleanup, concurrency isolation, gateway stays healthy (7) |
+| test/security.test.js         | Malformed/missing `Authorization`, exact key comparison, `WWW-Authenticate`, no secret/stack leakage, `nosniff`, 404 vs 401, 413 before upstream, no ambient-env override (9)     |
+| test/model-validation.test.js | `model` omitted/empty -> default; invalid `model` types -> 400; unknown names -> 400; allowlisted names with/without `opencode/` prefix; no secret/stack leakage (5)              |
 | Test file | Coverage |
 | --- | --- |
 | test/bridge.test.js | Health, authentication, models, routes, JSON validation, unsupported models, and request-size limits (11) |
@@ -30,12 +39,23 @@ Latest local verification: **46 tests passed, 0 failed** (17 original + 29 added
 
 ## Real OpenCode integration verification (manual, not in the automated suite)
 
+Separately, against an **isolated real `opencode serve` (OpenCode v2.4.2)** — temporary `HOME`/`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`/`XDG_STATE_HOME`/`OPENCODE_CONFIG_DIR`, temporary `opencode.json`, temporary workspace, separate dynamically-allocated loopback ports, dummy `OPENCODE_SERVER_PASSWORD`, `OPENCODE_DISABLE_MODELS_FETCH=1`, `OPENCODE_DISABLE_AUTOUPDATE=1`, no paid services, source projects and their ports untouched, all started processes stopped and temporary directories removed — the gateway (own `BRIDGE_PORT`, dummy `BRIDGE_API_KEY`, `OPENCODE_PASSWORD` matching server, `OPENCODE_API_URL`→isolated server, temp `HOME`) was verified end-to-end. The standard `node --test test/*.test.js` suite does **not** require an installed OpenCode binary and remains fully local/mocked. Details and actual event names: docs/API-COMPATIBILITY.md. Real-client (VS Code Copilot Chat **1.148.0** + `copilot-chat` **0.76.0** Custom Endpoint, Chat mode, mock upstream) first-message verified manually in a separate temporary profile + temp env; **not real-VS-Code streaming/multi-turn**, no tool/vision/Agent; no zero-cost/billing verification, no production-readiness claim.
 Separately, against an **isolated real `opencode serve` (OpenCode v2.4.2)** — temporary `HOME`/`XDG_CONFIG_HOME`/`XDG_DATA_HOME`/`XDG_CACHE_HOME`/`XDG_STATE_HOME`/`OPENCODE_CONFIG_DIR`, temporary `opencode.json`, temporary workspace, separate dynamically-allocated loopback ports, dummy `OPENCODE_SERVER_PASSWORD`, `OPENCODE_DISABLE_MODELS_FETCH=1`, `OPENCODE_DISABLE_AUTOUPDATE=1`, no paid services, original `~/Projects/OpenCode-Bridge` and ports 4097/4016 untouched, all started processes stopped and temporary directories removed — the gateway (own `BRIDGE_PORT`, dummy `BRIDGE_API_KEY`, `OPENCODE_PASSWORD` matching server, `OPENCODE_API_URL`→isolated server, temp `HOME`) was verified end-to-end. The standard `node --test test/*.test.js` suite does **not** require an installed OpenCode binary and remains fully local/mocked. Details and actual event names: docs/API-COMPATIBILITY.md. Real-client (VS Code Copilot Chat **1.148.0** + `copilot-chat` **0.76.0** Custom Endpoint, Chat mode, mock upstream) first-message verified manually in a separate temporary profile + temp env; **not real-VS-Code streaming/multi-turn**, no tool/vision/Agent; no zero-cost/billing verification, no production-readiness claim.
 
 ## Existing manual verification
 
 The current local Bridge V2.1 setup passed these checks:
 
+| Check                   | Evidence                                     | Result |
+| ----------------------- | -------------------------------------------- | ------ |
+| OpenCode service        | `ocbridge status` showed active              | Pass   |
+| Bridge service          | `ocbridge status` showed active              | Pass   |
+| OpenCode listener       | `127.0.0.1:4097`                             | Pass   |
+| Bridge listener         | `127.0.0.1:4016`                             | Pass   |
+| Health route            | `GET /health` returned `status: ok`          | Pass   |
+| Environment permissions | `stat` returned mode `600`                   | Pass   |
+| VS Code chat            | Text request worked                          | Pass   |
+| Project inspection      | Client analyzed project without file changes | Pass   |
 | Check | Evidence | Result |
 | --- | --- | --- |
 | OpenCode service | `ocbridge status` showed active | Pass |
@@ -59,6 +79,7 @@ ss -ltnp | grep ':4016'
 
 curl -fsS http://127.0.0.1:4016/health | python3 -m json.tool
 
+stat -c '%a %n' config/bridge.env
 stat -c '%a %n' ~/Projects/OpenCode-Bridge/config/bridge.env
 ```
 

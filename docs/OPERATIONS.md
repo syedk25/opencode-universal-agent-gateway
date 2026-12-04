@@ -7,6 +7,7 @@ systemd units. It replaces the old `OpenCode-Bridge/CONTROLS.md`.
 ## Combined layout
 
 ```text
+opencode_bridge/
 opencode-universal-agent-gateway/
 ├── bin/
 │   ├── ocbridge                  # start/stop/status/logs/test/enable/disable
@@ -14,6 +15,9 @@ opencode-universal-agent-gateway/
 │   ├── start-opencode-server.sh  # starts `opencode serve` from OPENCODE_DIRECTORY
 │   └── install-units.sh          # renders systemd/ templates into ~/.config/systemd/user
 ├── config/
+│   └── bridge.env.example        # documented template; private bridge.env is local-only
+├── src/
+│   └── bridge.js                 # canonical authenticated gateway source
 │   ├── bridge.env.example        # documented template, safe to commit
 │   └── bridge.env                # real credentials, chmod 600, gitignored
 ├── src/
@@ -24,11 +28,22 @@ opencode-universal-agent-gateway/
 │   ├── opencode-server.service   # templates with __PROJECT_DIR__/__NODE_BIN__
 │   └── opencode-bridge.service
 ├── archive/
+│   └── legacy-bridge/            # historical V1, V2 and V2.1 snapshots
 │   └── legacy-bridge/            # V1, V2 and V2.1 scripts, history only
 ├── test/                         # node --test suite (46 tests)
 └── docs/                         # architecture, security, testing, this file
 ```
 
+The merged project intentionally does not include `config/bridge.env`, `state/`,
+`backups/`, or live session data. The active bridge stores its runtime session
+mapping under `$HOME/.cache/opencode-copilot-bridge-v2/`.
+
+## One-time setup
+
+```bash
+cd opencode_bridge
+
+# 1. Create private configuration locally
 ## One-time setup
 
 ```bash
@@ -78,6 +93,13 @@ ln -sf "$PWD/bin/ocbridge" ~/.local/bin/ocbridge
 
 ## Ports and endpoints
 
+| Component        | Default                                     |
+| ---------------- | ------------------------------------------- |
+| OpenCode server  | `http://127.0.0.1:4097`                     |
+| Gateway          | `http://127.0.0.1:4016`                     |
+| Chat Completions | `http://127.0.0.1:4016/v1/chat/completions` |
+| Models           | `http://127.0.0.1:4016/v1/models` (Bearer)  |
+| Health           | `http://127.0.0.1:4016/health` (public)     |
 | Component | Default |
 | --- | --- |
 | OpenCode server | `http://127.0.0.1:4097` |
@@ -103,6 +125,28 @@ curl -fsS http://127.0.0.1:4016/v1/models \
   -H "Authorization: Bearer $(grep '^BRIDGE_API_KEY=' config/bridge.env | cut -d= -f2-)"
 ```
 
+## Merge notes
+
+`opencode_bridge` was created as a separate project so both source projects
+remain unchanged. The current authenticated implementation and portable
+service tooling came from `opencode-universal-agent-gateway`. Unique legacy
+text snapshots from `OpenCode-Bridge/archive/` were preserved under
+`archive/legacy-bridge/`.
+
+Credentials, backups, and session/runtime state were not copied. Keep the two
+source projects available until you have independently verified this merged
+project; no deletion is required for the merge.
+
+## Troubleshooting
+
+| Symptom                                         | Check                                                            |
+| ----------------------------------------------- | ---------------------------------------------------------------- | ------------------------- |
+| `401` from the gateway                          | `Authorization: Bearer <BRIDGE_API_KEY>` is missing or wrong.    |
+| `BRIDGE_API_KEY must contain at least 32 bytes` | Regenerate with `openssl rand -hex 32`.                          |
+| `OPENCODE_DIRECTORY does not exist`             | Fix the path in `config/bridge.env`.                             |
+| Health check never succeeds                     | `journalctl --user -u opencode-server -u opencode-bridge -n 80`. |
+| `Unsupported configuration key`                 | The launcher only accepts the documented keys; remove extras.    |
+| Port already in use                             | `ss -ltnp                                                        | grep ':4016'`or`':4097'`. |
 ## Migration notes
 
 The legacy `~/Projects/In_Working/OpenCode-Bridge` folder is superseded by

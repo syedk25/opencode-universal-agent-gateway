@@ -25,9 +25,12 @@ journalctl --user -u opencode-server.service -u opencode-bridge.service -f
 
 Check both listeners:
 
+`ss -ltnp | grep ':4097'`
+
+`ss -ltnp | grep ':4016'`
 ```ss -ltnp | grep ':4097'```
 
-```ss -ltnp | grep ':4016'```
+```ss -ltnp | grep ':4016'```  
 
 Then request health:
 
@@ -69,6 +72,11 @@ Text generation alone does not prove tool support. Verify that the client sends 
 
 ## Environment file permissions
 
+For this project:
+
+```bash
+chmod 600 config/bridge.env
+stat -c '%a %n' config/bridge.env
 For the current setup:
 
 ```bash

@@ -1,3 +1,8 @@
+# opencode_bridge
+
+A merged local gateway project for connecting AI-powered developer tools to an OpenCode runtime through compatible API protocols.
+
+This project combines the current OpenCode Universal Agent Gateway implementation with the unique historical bridge snapshots from OpenCode-Bridge, while keeping both source projects unchanged.
 # OpenCode Universal Agent Gateway
 
 A local gateway project for connecting AI-powered developer tools to an OpenCode runtime through compatible API protocols.
@@ -23,6 +28,18 @@ This project aims to provide an integration layer between:
 
 The existing local setup has been verified with these values:
 
+| Component                                      | Current configuration                       |
+| ---------------------------------------------- | ------------------------------------------- |
+| OpenCode server                                | `http://127.0.0.1:4097`                     |
+| Bridge V2.1                                    | `http://127.0.0.1:4016`                     |
+| Chat Completions endpoint                      | `http://127.0.0.1:4016/v1/chat/completions` |
+| Health endpoint                                | `http://127.0.0.1:4016/health`              |
+| OpenCode service                               | `opencode-server.service`                   |
+| Bridge service                                 | `opencode-bridge.service`                   |
+| Service manager                                | User-level systemd                          |
+| Tested client                                  | VS Code Copilot Chat                        |
+| Reported default model ID                      | `opencode/seaglass-alpha-free`              |
+| Model allowlist count reported by health check | 11                                          |
 | Component | Current configuration |
 | --- | --- |
 | OpenCode server | `http://127.0.0.1:4097` |
@@ -62,6 +79,41 @@ See [Architecture](docs/ARCHITECTURE.md).
 
 ## Compatibility status
 
+| Client / integration   | Status                            | Notes                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VS Code Copilot Chat   | **Partial / historically tested** | OpenAI-compatible endpoint; basic text + project inspection was verified on the original installation before this merged copy; not re-verified for this project's latest code; not full agent/tool/approval guarantee. |
+| OpenCode agents        | **Runtime capability**            | OpenCode provides agent functionality; each gateway/client path still needs end-to-end testing.                                                                                                                        |
+| Cline                  | Planned / unverified              | Requires endpoint, tool-use and file-edit testing.                                                                                                                                                                     |
+| Roo Code               | Planned / unverified              | Requires endpoint, tool-use and file-edit testing.                                                                                                                                                                     |
+| Claude Code            | Planned / unverified              | Requires an Anthropic-compatible integration and a successful agent workflow test.                                                                                                                                     |
+| Anthropic Messages API | Planned                           | Requires a dedicated protocol adapter and tests.                                                                                                                                                                       |
+
+See [API compatibility](docs/API-COMPATIBILITY.md) and [Roadmap](docs/ROADMAP.md).
+
+**Compatibility is not one claim.** Distinguish: _Implemented_; _Unit-tested_; _Mock-integration-tested_ (local mock, `node --test`, 46 tests); _Real-OpenCode-integration-tested_ (manual, isolated real `opencode serve` v2.4.2); _Real-client-tested_ (manual, real VS Code Copilot Chat **1.148.0** + `copilot-chat` **0.76.0** Custom Endpoint, Chat mode, `customendpoint`/`chat-completions`, `${input:opencodeGatewayTestKey}`, `opencode/seaglass-alpha-free`, dummy key, mock upstream; **first-message only; NOT real-VS-Code streaming/multi-turn; no tool/vision/Agent**); _Release-ready_; _Production-ready_. This project does **not** claim full OpenAI parity, complete VS Code compatibility, release-readiness, or production-readiness. See docs/API-COMPATIBILITY.md.
+
+## Repository status
+
+`opencode_bridge` is the new merged project. It contains the canonical gateway source, service manager, portable systemd templates, OpenCode server launcher, tests, documentation, and unique historical bridge snapshots under `archive/legacy-bridge/`.
+
+The two source projects remain unchanged. Live credentials and runtime/session state were intentionally not copied; create a private `config/bridge.env` from the example before running the services. The historical `OpenCode-Bridge` scripts were not selected as the active implementation because `src/bridge.js` is the current authenticated gateway.
+
+This is an early implementation release, not a complete automated installer. Cloning or copying the project does not install OpenCode or start the gateway; run `bin/install-units.sh` once and then use `ocbridge`.
+
+## Running the local stack
+
+```bash
+# One-time: render and reload the user systemd units
+bin/install-units.sh
+
+# Daily management
+ocbridge          # start OpenCode + gateway, follow logs
+ocbridge status   # service state + /health JSON
+ocbridge stop     # stop both
+ocbridge test     # run the automated test suite
+```
+
+The gateway requires `BRIDGE_API_KEY` (at least 32 bytes) in `config/bridge.env`; `/health` stays public, while `/v1/models` and `/v1/chat/completions` require `Authorization: Bearer <key>`. Full setup, ports and troubleshooting are in [Operations](docs/OPERATIONS.md).
 | Client / integration | Status | Notes |
 | --- | --- | --- |
 | VS Code Copilot Chat | **Partial / historically tested** | OpenAI-compatible endpoint; basic text + project inspection verified on the **separate original `~/Projects/OpenCode-Bridge`** installation, not re-verified for this repository's latest code; not full agent/tool/approval guarantee. |
@@ -92,6 +144,7 @@ This repository contains the gateway source, startup launcher, example configura
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Operations](docs/OPERATIONS.md)
 - [Installation](docs/INSTALLATION.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [API and client compatibility](docs/API-COMPATIBILITY.md)
@@ -113,6 +166,7 @@ ss -ltnp | grep ':4016'
 
 curl -fsS http://127.0.0.1:4016/health | python3 -m json.tool
 
+stat -c '%a %n' config/bridge.env
 stat -c '%a %n' ~/Projects/OpenCode-Bridge/config/bridge.env
 ```
 

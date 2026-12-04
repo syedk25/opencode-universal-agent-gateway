@@ -16,6 +16,11 @@ The bridge source and launcher have undergone an initial review. A reproducible 
 
 ## Existing local endpoints
 
+| Service          | Address                                     |
+| ---------------- | ------------------------------------------- |
+| OpenCode server  | `http://127.0.0.1:4097`                     |
+| Bridge           | `http://127.0.0.1:4016`                     |
+| Bridge health    | `http://127.0.0.1:4016/health`              |
 | Service | Address |
 | --- | --- |
 | OpenCode server | `http://127.0.0.1:4097` |
@@ -35,6 +40,11 @@ ss -ltnp | grep ':4016'
 
 curl -fsS http://127.0.0.1:4016/health | python3 -m json.tool
 
+stat -c '%a %n' config/bridge.env
+```
+
+Run these from the project root (`opencode_bridge`).
+
 stat -c '%a %n' ~/Projects/OpenCode-Bridge/config/bridge.env
 ```
 
@@ -49,6 +59,13 @@ Do not display or paste the contents of the environment file. It can contain aut
 
 ## Reproducing the setup
 
+The repository now includes the pieces needed for a reproducible setup: `bin/start-bridge.sh` for the gateway, `bin/start-opencode-server.sh` for the OpenCode server, relocatable user systemd templates under `systemd/`, `bin/install-units.sh` to render them, and `bin/ocbridge` for start/stop/restart/status/logs. The following improvements remain:
+
+1. Tested setup instructions for supported clients.
+2. Cross-machine installation and upgrade testing.
+3. An uninstall procedure that preserves user data unless explicitly requested.
+
+See [Operations](OPERATIONS.md) for the current procedure.
 The repository includes a manual gateway startup launcher. The following improvements remain before a fully reproducible installation experience is available:
 
 1. Portable user-level systemd service templates.

@@ -1,3 +1,12 @@
+# opencode_bridge
+
+> A merged local Node.js gateway project that exposes OpenCode through an OpenAI-compatible Chat Completions API.
+
+**Project author:** K. Syed  
+**Project directory:** `opencode_bridge`  
+**Source provenance:** OpenCode Universal Agent Gateway plus preserved OpenCode-Bridge legacy snapshots  
+**Current license:** MIT  
+**Project status:** Canonical gateway implementation copied into a new project root; credentials and runtime state intentionally excluded.
 # OpenCode Universal Agent Gateway
 
 > A lightweight Node.js gateway that exposes OpenCode through an OpenAI-compatible Chat Completions API.
@@ -54,6 +63,15 @@ flowchart TD
 
 ### Main components
 
+| Component                     | Responsibility                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| Compatible client             | Sends Chat Completions requests and displays responses.                              |
+| Gateway HTTP server           | Exposes the public API routes and coordinates requests.                              |
+| Authentication and validation | Checks the Bearer key, request structure, body size, and model selection.            |
+| Session handling              | Creates or reuses OpenCode sessions for conversations.                               |
+| OpenCode server               | Handles sessions, model selection, prompts, and upstream events.                     |
+| Model provider                | Generates the actual AI response, subject to its own availability and limits.        |
+| Event/SSE handling            | Relays incremental response data and completion signals when streaming is requested. |
 | Component | Responsibility |
 |---|---|
 | Compatible client | Sends Chat Completions requests and displays responses. |
@@ -70,6 +88,12 @@ flowchart TD
 
 The gateway implements an OpenAI-compatible subset of the API.
 
+| Method    | Endpoint               | Purpose                                                    | Authentication            |
+| --------- | ---------------------- | ---------------------------------------------------------- | ------------------------- |
+| `GET`     | `/health`              | Returns a health/status response.                          | Public status endpoint    |
+| `GET`     | `/v1/models`           | Lists the gateway's available allowlisted models.          | Bearer token              |
+| `POST`    | `/v1/chat/completions` | Creates a chat completion, with streaming where supported. | Bearer token              |
+| `OPTIONS` | Supported routes       | Reports supported HTTP methods for preflight handling.     | Depends on route handling |
 | Method | Endpoint | Purpose | Authentication |
 |---|---|---|---|
 | `GET` | `/health` | Returns a health/status response. | Public status endpoint |
@@ -135,6 +159,17 @@ The project uses Node.js built-in modules for its gateway implementation and aut
 
 ## 5. Technology stack
 
+| Technology               | How it is used                                              |
+| ------------------------ | ----------------------------------------------------------- |
+| JavaScript               | Gateway implementation and tests                            |
+| Node.js                  | Runtime and HTTP server                                     |
+| Node.js built-in modules | HTTP, cryptography, filesystem, process, and test utilities |
+| HTTP / JSON              | Client-to-gateway and gateway-to-OpenCode communication     |
+| Server-Sent Events (SSE) | Streaming events and response chunks                        |
+| Bash                     | Startup launcher and configuration checks                   |
+| Linux                    | Development and verification environment                    |
+| Git                      | Source history and change tracking                          |
+| GitHub                   | Repository hosting and collaboration                        |
 | Technology | How it is used |
 |---|---|
 | JavaScript | Gateway implementation and tests |
@@ -175,6 +210,28 @@ The completed development report recorded **46 automated tests passing, with 0 f
 
 The test coverage includes:
 
+| Test area          | What it checks                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| Gateway and health | Health response, routing, and basic gateway behavior                               |
+| Authentication     | Missing, incorrect, and valid Bearer keys                                          |
+| Model validation   | Allowed models, default behavior, and invalid model values                         |
+| Completion         | Successful non-streaming completion and session behavior against a mock            |
+| Streaming          | SSE headers, chunks, finish reason, termination, and recovery paths against a mock |
+| Reliability        | Upstream failures, safe error mapping, session cleanup, and concurrency scenarios  |
+| Security           | Request validation, unauthorized access, response headers, and secret-leak checks  |
+| Launcher           | Missing configuration, invalid settings, credentials, and key-length validation    |
+
+### Verification levels
+
+| Verification level                                  | Result                          | Important qualification                                                                                                                                         |
+| --------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Automated tests                                     | **Verified: 46 passed**         | Runs against isolated local test infrastructure.                                                                                                                |
+| Mock integration                                    | **Verified**                    | A local mock OpenCode server is used; this does not establish every real upstream behavior.                                                                     |
+| Real OpenCode integration                           | **Manually verified**           | A prior isolated test used OpenCode CLI v2.4.2 for session, completion, and streaming paths. This is not part of the standard automated suite.                  |
+| Real VS Code Copilot Chat client                    | **First Chat message verified** | VS Code 1.148.0 / Copilot Chat 0.76.0 sent a Custom Endpoint Chat-mode request to the gateway and received a deterministic response from a local mock upstream. |
+| VS Code streaming / multi-turn                      | **Not verified**                | The real VS Code client was not confirmed to exercise streaming or multi-turn behavior in that manual test.                                                     |
+| Real model response through the tested VS Code path | **Not verified**                | The successful VS Code response was fixed mock text, not generated by a live AI model.                                                                          |
+| Production readiness                                | **Not certified**               | A full deployment, operational, and security assessment remains necessary.                                                                                      |
 | Test area | What it checks |
 |---|---|
 | Gateway and health | Health response, routing, and basic gateway behavior |
@@ -235,6 +292,18 @@ The project alone does not guarantee employment or academic credit. Its value is
 
 ## 9. Limitations and trade-offs
 
+| Limitation                       | What it means                                                                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| OpenCode dependency              | The gateway depends on OpenCode API routes, response structures, and event behavior. Upstream changes may require adapter updates. |
+| Provider quotas and availability | A gateway cannot bypass provider rate limits, free-tier restrictions, model availability, or account permissions.                  |
+| Partial API compatibility        | The project implements a Chat Completions subset, not the complete OpenAI API.                                                     |
+| Tool calling                     | Tool calling is not claimed as supported or verified.                                                                              |
+| Vision and images                | Vision/image input is not fully supported or verified.                                                                             |
+| Anthropic Messages API           | A separate Anthropic Messages adapter is not implemented.                                                                          |
+| VS Code Agent Mode               | Agent Mode and tool execution compatibility are not claimed.                                                                       |
+| Real-client streaming            | Streaming was verified at gateway/mock and real OpenCode levels, but not confirmed in the manual VS Code client test.              |
+| Production deployment            | Load testing, deployment hardening, monitoring, operational recovery, and a formal security review remain further work.            |
+| Model catalog changes            | Model IDs, free availability, and provider policies may change over time.                                                          |
 | Limitation | What it means |
 |---|---|
 | OpenCode dependency | The gateway depends on OpenCode API routes, response structures, and event behavior. Upstream changes may require adapter updates. |
@@ -252,6 +321,20 @@ The project alone does not guarantee employment or academic credit. Its value is
 
 ## 10. Project status and repository details
 
+| Item                                       | Recorded status                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| Project                                    | `opencode_bridge`                                                 |
+| Author attribution                         | K. Syed                                                           |
+| Source projects                            | OpenCode Universal Agent Gateway; OpenCode-Bridge                 |
+| Git metadata                               | Not copied; initialize deliberately if a new repository is needed |
+| Canonical implementation                   | `src/bridge.js`                                                   |
+| Latest commit message                      | `feat: complete gateway integration and testing`                  |
+| License in the repository                  | MIT                                                               |
+| Repository visibility at last verification | Private                                                           |
+| Automated test result                      | 46 passed, 0 failed                                               |
+| Working tree at last verification          | Clean and synchronized with `origin/main`                         |
+| Public attribution-license work            | Proposed, not implemented                                         |
+| Production certification                   | Not completed                                                     |
 | Item | Recorded status |
 |---|---|
 | Project | OpenCode Universal Agent Gateway |
@@ -274,6 +357,7 @@ The project alone does not guarantee employment or academic credit. Its value is
 ## 11. Suggested resume entry
 
 **OpenCode Universal Agent Gateway — Backend Integration Project**  
+_Node.js, JavaScript, HTTP, REST APIs, SSE, Bash, Linux, Git, GitHub_
 *Node.js, JavaScript, HTTP, REST APIs, SSE, Bash, Linux, Git, GitHub*
 
 Developed a lightweight Node.js gateway exposing OpenCode through an OpenAI-compatible Chat Completions interface. Implemented Bearer authentication, model allowlisting, conversation session handling, streaming and non-streaming responses, request validation, and upstream error handling. Built an isolated mock-based automated test suite with 46 passing tests and manually verified integration with an isolated OpenCode server and a VS Code Copilot Chat Custom Endpoint using a local mock upstream.
@@ -326,6 +410,8 @@ The implementation milestone was committed and pushed to the private GitHub repo
 
 The next steps are not to claim more than has been verified: finish any desired real-client streaming checks, complete the attribution-license decision, and conduct a production-focused review before public or internet-facing deployment.
 
+**Merged project:** `opencode_bridge`  
+**Source projects remain unchanged:** `OpenCode-Bridge` and `opencode-universal-agent-gateway`  
 **Original project:** [OpenCode Universal Agent Gateway](https://github.com/syedk25/opencode-universal-agent-gateway)  
 **Copyright:** Copyright (c) 2026 K. Syed  
 **Current license:** MIT
