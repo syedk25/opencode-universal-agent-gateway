@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SERVER="opencode-server.service"
+BRIDGE="opencode-bridge.service"
+HEALTH_URL="http://127.0.0.1:4016/health"
+
+stop_stack() {
+  systemctl --user stop "$BRIDGE" || true
+  systemctl --user stop "$SERVER" || true
+  echo
+  echo "OpenCode and Bridge V2.1 stopped."
+}
+
+cleanup() {
+  trap - EXIT INT TERM HUP
+  echo
+  echo "Shutting down OpenCode Bridge..."
+  stop_stack
+}
+
+run_stack() {
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+
+  echo "======================================"
+  echo "       OPENCODE BRIDGE V2.1"
+  echo "======================================"
+  echo
+
+  echo "[1/2] Starting OpenCode server..."
+  systemctl --user start "$SERVER"
+
+  echo "[2/2] Starting Bridge..."
+  systemctl --user start "$BRIDGE"
+
+  echo
+  echo "Waiting for bridge health check..."
+
+  for i in $(seq 1 30); do
+    if curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; then
+      break
+    fi
+
+    if [ "$i" -eq 30 ]; then
+      echo "ERROR: Bridge health check failed."
+      journalctl --user -u "$SERVER" -u "$BRIDGE" -n 40 --no-pager
+      return 1
+    fi
+
+    sleep 1
+  done
+
+  echo
+  echo "======================================"
+  echo "       SERVICES RUNNING"
+  echo "======================================"
+
+  curl -fsS "$HEALTH_URL" | python3 -m json.tool
+
+  echo
+  echo "Live logs from OpenCode and Bridge:"
+  echo "Press Ctrl+C to stop BOTH services."
+  echo "======================================"
+  echo
+
+  journalctl --user \
+    -u "$SERVER" \
+    -u "$BRIDGE" \
+    -n 20 -f -o short-iso-precise
+}
+
+case "${1:-run}" in
+  run|start)
+    run_stack
+    ;;
+  stop)
+    stop_stack
+    ;;
+  restart)
+    stop_stack
+    sleep 1
+    run_stack
+    ;;
+  status)
+    systemctl --user status "$SERVER" "$BRIDGE" --no-pager
+    echo
+    curl -fsS "$HEALTH_URL" | python3 -m json.tool
+    ;;
+  logs)
+    journalctl --user -u "$SERVER" -u "$BRIDGE" -n 20 -f
+    ;;
+  enable)
+    systemctl --user enable "$SERVER" "$BRIDGE"
+    ;;
+  disable)
+    stop_stack
+    systemctl --user disable "$SERVER" "$BRIDGE"
+    ;;
+  *)
+    echo "Usage: ocbridge [start|stop|restart|status|logs|enable|disable]"
+    exit 1
+    ;;
+esac
