@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="${BRIDGE_ENV_FILE:-$PROJECT_DIR/config/bridge.env}"
+
+SERVER="opencode-server.service"
+BRIDGE="opencode-bridge.service"
+
+# Read the bridge port from the config so the health check follows BRIDGE_PORT.
+BRIDGE_PORT=4016
+if [[ -f "$ENV_FILE" ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "${line//[[:space:]]/}" || "$line" =~ ^[[:space:]]*# ]] && continue
+    if [[ "$line" =~ ^[[:space:]]*BRIDGE_PORT=([0-9]+)[[:space:]]*$ ]]; then
+      BRIDGE_PORT="${BASH_REMATCH[1]}"
+    fi
+  done < "$ENV_FILE"
+fi
+HEALTH_URL="http://127.0.0.1:${BRIDGE_PORT}/health"
+
+stop_stack() {
+  systemctl --user stop "$BRIDGE" || true
+  systemctl --user stop "$SERVER" || true
+  echo
+  echo "OpenCode and the gateway are stopped."
+}
+
+cleanup() {
+  trap - EXIT INT TERM HUP
+  echo
+  echo "Shutting down OpenCode and the gateway..."
+  stop_stack
+}
+
+run_stack() {
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+
+  echo "======================================"
+  echo "   OPENCODE UNIVERSAL AGENT GATEWAY"
+  echo "======================================"
+  echo
+
+  echo "[1/2] Starting OpenCode server..."
+  systemctl --user start "$SERVER"
+
+  echo "[2/2] Starting the gateway..."
+  systemctl --user start "$BRIDGE"
+
+  echo
+  echo "Waiting for the gateway health check..."
+
+  for i in $(seq 1 30); do
+    if curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; then
+      break
+    fi
+
+    if [ "$i" -eq 30 ]; then
+      echo "ERROR: Gateway health check failed."
+      journalctl --user -u "$SERVER" -u "$BRIDGE" -n 40 --no-pager
+      return 1
+    fi
+
+    sleep 1
+  done
+
+  echo
+  echo "======================================"
+  echo "       SERVICES RUNNING"
+  echo "======================================"
+
+  if health_json="$(curl -fsS --max-time 3 "$HEALTH_URL" 2>/dev/null)"; then
+    printf '%s\n' "$health_json" | python3 -m json.tool 2>/dev/null || printf '%s\n' "$health_json"
+  else
+    echo "Health endpoint returned no response."
+  fi
+
+  echo
+  echo "Live logs from OpenCode and the gateway:"
+  echo "Press Ctrl+C to stop BOTH services."
+  echo "======================================"
+  echo
+
+  journalctl --user \
+    -u "$SERVER" \
+    -u "$BRIDGE" \
+    -n 20 -f -o short-iso-precise
+}
+
+case "${1:-run}" in
+  run|start)
+    run_stack
+    ;;
+  stop)
+    stop_stack
+    ;;
+  restart)
+    stop_stack
+    sleep 1
+    run_stack
+    ;;
+  status)
+    systemctl --user status "$SERVER" "$BRIDGE" --no-pager || true
+    echo
+    if health_json="$(curl -fsS --max-time 3 "$HEALTH_URL" 2>/dev/null)"; then
+      printf '%s\n' "$health_json" | python3 -m json.tool 2>/dev/null || printf '%s\n' "$health_json"
+    else
+      echo "Health endpoint not reachable at $HEALTH_URL"
+    fi
+    ;;
+  logs)
+    journalctl --user -u "$SERVER" -u "$BRIDGE" -n 20 -f
+    ;;
+  test)
+    cd "$PROJECT_DIR"
+    node --test test/
+    ;;
+  enable)
+    systemctl --user enable "$SERVER" "$BRIDGE"
+    ;;
+  disable)
+    stop_stack
+    systemctl --user disable "$SERVER" "$BRIDGE"
+    ;;
+  *)
+    echo "Usage: ocbridge [start|stop|restart|status|logs|test|enable|disable]"
+    exit 1
+    ;;
+esac
