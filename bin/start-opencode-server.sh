@@ -5,8 +5,13 @@ PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${BRIDGE_ENV_FILE:-$PROJECT_DIR/config/bridge.env}"
 
 NODE_BIN="$(command -v node || true)"
+OPENCODE_BIN="$(command -v opencode || true)"
 if [[ -z "$NODE_BIN" ]]; then
     echo "ERROR: Node.js is not installed or not available in PATH."
+    exit 1
+fi
+if [[ -z "$OPENCODE_BIN" ]]; then
+    echo "ERROR: OpenCode CLI is not installed or not available in PATH."
     exit 1
 fi
 
@@ -56,7 +61,7 @@ API_PORT="${API_NO_SCHEME##*:}"
 [[ -n "$API_HOST" ]] || API_HOST="127.0.0.1"
 
 cd "$OPENCODE_DIRECTORY"
-exec "$NODE_BIN" "$(command -v opencode)" serve \
+exec "$OPENCODE_BIN" serve \
     --hostname "$API_HOST" \
     --port "$API_PORT" \
     --print-logs

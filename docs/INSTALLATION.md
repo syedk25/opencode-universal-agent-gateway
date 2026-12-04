@@ -1,88 +1,155 @@
-# Installation
+# Installation Reference
 
-## Current status
+This page describes the standard Linux installation for this repository. For explanations of every command and a first-time walkthrough, use [Setup and Run](../SETUP.md).
 
-The repository now contains the gateway source, startup launcher, and example configuration. It is an early implementation release, not a complete automated installer. Cloning the repository alone does not install OpenCode or start the gateway.
+## Prerequisites
 
-The existing verified installation is on a Linux workstation and uses:
+- Linux with user-level systemd
+- Node.js 20 or newer
+- OpenCode CLI available as `opencode`
+- `curl`, `openssl`, `python3`, and `ss`
+- An absolute path to an existing project directory for `OPENCODE_DIRECTORY`
 
-- Node.js installed through NVM.
-- OpenCode CLI.
-- User-level systemd services.
-- A local bridge process.
-- VS Code with Copilot Chat configured to use the bridge endpoint.
+Verify the runtime:
 
-The bridge source and launcher have undergone an initial review. A reproducible installer, automated service management, and cross-machine installation testing remain future work.
+```bash
+node --version
+opencode --help >/dev/null && echo "OpenCode CLI: OK"
+```
 
-## Existing local endpoints
+`node` must be available in the shell used to install and run the services. Version managers can require that the shell environment still be active.
 
-| Service          | Address                                     |
-| ---------------- | ------------------------------------------- |
-| OpenCode server  | `http://127.0.0.1:4097`                     |
-| Bridge           | `http://127.0.0.1:4016`                     |
-| Bridge health    | `http://127.0.0.1:4016/health`              |
-| Service | Address |
-| --- | --- |
-| OpenCode server | `http://127.0.0.1:4097` |
-| Bridge | `http://127.0.0.1:4016` |
-| Bridge health | `http://127.0.0.1:4016/health` |
-| Chat Completions | `http://127.0.0.1:4016/v1/chat/completions` |
+## 1. Create private configuration
 
-## Verify the original development installation
+Run from the project root:
 
-Run the commands below on the machine where the bridge is installed:
+```bash
+cp config/bridge.env.example config/bridge.env
+chmod 600 config/bridge.env
+```
+
+Set `OPENCODE_USERNAME`, `OPENCODE_PASSWORD`, `OPENCODE_API_URL`, `OPENCODE_DIRECTORY`, `BRIDGE_HOST`, `BRIDGE_PORT`, `DEFAULT_FREE_MODEL`, and `BRIDGE_TIMEOUT_MS`.
+
+Generate and set `BRIDGE_API_KEY`:
+
+```bash
+openssl rand -hex 32
+```
+
+The key must contain at least 32 bytes. The example key field should be replaced with the full generated value. Never commit or print the private environment file.
+
+## 2. Install systemd units
+
+```bash
+bin/install-units.sh
+```
+
+This command renders the templates in `systemd/` into `~/.config/systemd/user/` and reloads the user systemd manager.
+
+The installed units are:
+
+- `opencode-server.service`: runs `opencode serve` in `OPENCODE_DIRECTORY`
+- `opencode-bridge.service`: runs `src/bridge.js`
+
+## 3. Make the service manager available
+
+```bash
+mkdir -p ~/.local/bin
+ln -sf "$PWD/bin/ocbridge" ~/.local/bin/ocbridge
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+The `ln -s` command creates a symbolic link named `ocbridge` that points to this checkout. The `export` command adds `~/.local/bin` to the current shell's `PATH`.
+
+## 4. Start and enable the services
+
+```bash
+ocbridge start
+```
+
+`start` starts the OpenCode server, starts the gateway, waits for health, and follows logs. To start automatically after login:
+
+```bash
+ocbridge enable
+```
+
+Use `ocbridge stop` to stop the stack or `ocbridge disable` to stop it and remove login startup.
+
+## 5. Verify
 
 ```bash
 ocbridge status
-
-ss -ltnp | grep ':4097'
-ss -ltnp | grep ':4016'
-
 curl -fsS http://127.0.0.1:4016/health | python3 -m json.tool
-
 stat -c '%a %n' config/bridge.env
 ```
 
-Run these from the project root (`opencode_bridge`).
+Expected results:
 
-stat -c '%a %n' ~/Projects/OpenCode-Bridge/config/bridge.env
+- `opencode-server.service` is active.
+- `opencode-bridge.service` is active.
+- The health response contains `"status":"ok"`.
+- `config/bridge.env` has mode `600`.
+
+Verify the authenticated endpoint:
+
+```bash
+curl -fsS http://127.0.0.1:4016/v1/models \
+  -H "Authorization: Bearer $(grep '^BRIDGE_API_KEY=' config/bridge.env | cut -d= -f2-)"
 ```
 
-Expected for the currently documented baseline:
+## Default endpoints
 
-- Both systemd user services are active.
-- Both services listen on `127.0.0.1`.
-- The health response includes `"status": "ok"`.
-- The local environment file has permission `600`.
+| Component        | Address                                     |
+| ---------------- | ------------------------------------------- |
+| OpenCode server  | `http://127.0.0.1:4097`                     |
+| Gateway          | `http://127.0.0.1:4016`                     |
+| Health           | `http://127.0.0.1:4016/health`              |
+| Models           | `http://127.0.0.1:4016/v1/models`           |
+| Chat Completions | `http://127.0.0.1:4016/v1/chat/completions` |
 
-Do not display or paste the contents of the environment file. It can contain authentication secrets.
+`OPENCODE_API_URL` controls the OpenCode address. `BRIDGE_HOST` and `BRIDGE_PORT` control the gateway address. The default configuration is loopback-only.
 
-## Reproducing the setup
+## Daily management
 
-The repository now includes the pieces needed for a reproducible setup: `bin/start-bridge.sh` for the gateway, `bin/start-opencode-server.sh` for the OpenCode server, relocatable user systemd templates under `systemd/`, `bin/install-units.sh` to render them, and `bin/ocbridge` for start/stop/restart/status/logs. The following improvements remain:
+```bash
+ocbridge start
+ocbridge stop
+ocbridge restart
+ocbridge status
+ocbridge logs
+ocbridge test
+ocbridge enable
+ocbridge disable
+```
 
-1. Tested setup instructions for supported clients.
-2. Cross-machine installation and upgrade testing.
-3. An uninstall procedure that preserves user data unless explicitly requested.
+## Uninstall
 
-See [Operations](OPERATIONS.md) for the current procedure.
-The repository includes a manual gateway startup launcher. The following improvements remain before a fully reproducible installation experience is available:
+Stop and disable the services:
 
-1. Portable user-level systemd service templates.
-2. Tested setup instructions for supported clients.
-3. Automated startup, stop, restart, and uninstall procedures.
-4. Cross-machine installation and upgrade testing.
+```bash
+ocbridge disable
+```
 
-Do not copy service files, credentials, or workspace paths from the original development workstation. They are specific to that machine.
+Remove the installed user units and `ocbridge` link:
 
-## Future installation improvements
+```bash
+rm -f ~/.config/systemd/user/opencode-server.service
+rm -f ~/.config/systemd/user/opencode-bridge.service
+rm -f ~/.local/bin/ocbridge
+systemctl --user daemon-reload
+```
 
-The intended installation will provide:
+The uninstall commands leave `config/bridge.env`, project files, logs, and user cache data in place. Remove those separately only after you decide they are no longer needed.
 
-- Prerequisite checks.
-- A dedicated installation directory.
-- A generated local environment file with restrictive permissions.
-- A safe example configuration.
-- Optional user-level systemd units.
-- A health check after startup.
-- An uninstall procedure that preserves user data unless explicitly requested.
+## Troubleshooting
+
+| Problem                      | Command or action                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------ | -------------- | ------- |
+| Health check fails           | `ocbridge status`                                                                          |
+| Port is already used         | `ss -ltnp                                                                                  | grep -E ':4097 | :4016'` |
+| View recent logs             | `journalctl --user -u opencode-server.service -u opencode-bridge.service -n 80 --no-pager` |
+| Test authentication          | Recheck `Authorization: Bearer <BRIDGE_API_KEY>`                                           |
+| API key is too short         | Replace it with `openssl rand -hex 32`                                                     |
+| Project directory is invalid | Set `OPENCODE_DIRECTORY` to an existing absolute path                                      |
+
+Never print or share `config/bridge.env`. See [Troubleshooting](TROUBLESHOOTING.md) and [Operations](OPERATIONS.md).

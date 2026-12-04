@@ -10,6 +10,7 @@ if [[ -z "$NODE_BIN" ]]; then
     echo "ERROR: Node.js is not installed or not available in PATH."
     exit 1
 fi
+NODE_DIR="$(dirname "$(dirname "$NODE_BIN")")"
 
 if [[ ! -f "$PROJECT_DIR/config/bridge.env" ]]; then
     echo "ERROR: $PROJECT_DIR/config/bridge.env is missing."
@@ -32,6 +33,7 @@ for unit in opencode-server opencode-bridge; do
         -e "s|__PROJECT_DIR__|$PROJECT_DIR|g" \
         -e "s|__HOME_DIR__|$HOME|g" \
         -e "s|__NODE_BIN__|$NODE_BIN|g" \
+        -e "s|__NODE_DIR__|$NODE_DIR|g" \
         "$source_file" > "$target_file"
 
     echo "Installed $target_file"
