@@ -1,0 +1,18 @@
+[Unit]
+Description=OpenCode Universal Agent Gateway
+After=network.target opencode-server.service
+Requires=opencode-server.service
+
+[Service]
+Type=simple
+WorkingDirectory=__PROJECT_DIR__
+EnvironmentFile=__PROJECT_DIR__/config/bridge.env
+Environment=HOME=__HOME_DIR__
+ExecStart=__NODE_BIN__ __PROJECT_DIR__/src/bridge.js
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target
